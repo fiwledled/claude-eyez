@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # npm provenance: links the package to this exact workflow run and commit
+      id-token: write # npm Trusted Publishing (OIDC) + provenance: links the package to this exact workflow run and commit
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,16 +96,14 @@ jobs:
         run: |
           PKG=$(node -p "require('./mcp-server/package.json').version")
           [ "v$PKG" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != package v$PKG (run npm run release:version first)"; exit 1; }
-      - name: NPM_TOKEN secret must be set
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::Repository secret NPM_TOKEN is empty or missing. Add it in Settings > Secrets and variables > Actions > Repository secrets (not Dependabot/Environments), then use 'Re-run failed jobs'."
-            exit 1
-          fi
+      # Trusted Publishing needs npm >= 11.5.1 (Node 22.12 ships npm 10).
+      - name: Use an npm that supports Trusted Publishing
+        run: npm install -g npm@^11.5.1 && npm --version
       - run: npm run build
       - run: npm test
+      # Preferred: Trusted Publishing (no secret; configure it once on npmjs.com -> package
+      # Settings -> Trusted Publisher -> GitHub Actions, workflow reproducible-build.yml).
+      # Fallback: if the NPM_TOKEN secret still exists it is used instead.
       - name: Publish with provenance
         run: npm publish -w mcp-server --provenance --access public
         env:
