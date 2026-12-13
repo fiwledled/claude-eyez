@@ -1,0 +1,33 @@
+{
+  "name": "claude-eyez",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, open-source and auditable bridge between Claude Code, your browsers (Chrome, Brave, Firefox) and local media transcription. No telemetry, no cookies, no open ports.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "mcp-server",
+    "extension"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "npm run build -w mcp-server && npm run build -w extension && node scripts/sync-plugin-server.mjs",
+    "typecheck": "npm run typecheck -w mcp-server && npm run typecheck -w extension",
+    "lint": "eslint . && node scripts/check-forbidden-apis.mjs",
+    "test": "npm test -w mcp-server",
+    "pack": "node scripts/pack-release.mjs",
+    "verify:reproducible": "node scripts/verify-reproducible.mjs",
+    "release:version": "node scripts/bump-version.mjs",
+    "audit:deps": "npm audit --audit-level=high",
+    "check": "npm run lint && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

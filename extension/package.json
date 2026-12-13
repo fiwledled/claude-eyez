@@ -1,0 +1,19 @@
+{
+  "name": "@claude-eyez/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Eyez browser extension (Manifest V3) for Chrome, Brave and Firefox.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node build.mjs"
+  },
+  "dependencies": {
+    "webextension-polyfill": "^0.12.0"
+  },
+  "devDependencies": {
+    "@types/webextension-polyfill": "^0.12.0",
+    "esbuild": "^0.28.0"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+.test-dist/
+*.log
+.DS_Store
+Thumbs.db
+# never commit private keys used to sign store packages
+*.pem

@@ -1,0 +1,13 @@
+{
+  "name": "claude-eyez",
+  "owner": {
+    "name": "Claude Eyez contributors"
+  },
+  "plugins": [
+    {
+      "name": "claude-eyez",
+      "source": "./claude-plugin",
+      "description": "Read shared browser tabs, public pages, GitHub repos and video transcripts locally, with token-saving cleanup."
+    }
+  ]
+}
