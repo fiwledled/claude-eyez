@@ -154,7 +154,23 @@ async function handleRequest(message: unknown): Promise<void> {
 
 /* ------------------------------ tab reading ------------------------------ */
 
-const RESTRICTED = /^(chrome|edge|brave|about|moz-extension|chrome-extension|view-source|devtools|resource):|chromewebstore\.google\.com|chrome\.google\.com\/webstore|addons\.mozilla\.org/i;
+const RESTRICTED_SCHEME = /^(chrome|edge|brave|about|moz-extension|chrome-extension|view-source|devtools|resource):/i;
+const RESTRICTED_HOSTS = new Set(['chromewebstore.google.com', 'addons.mozilla.org', 'microsoftedge.microsoft.com']);
+
+/** Browser-internal pages and extension stores can never be scripted. Matches on the parsed host, not a substring. */
+function isRestrictedUrl(raw: string): boolean {
+  if (RESTRICTED_SCHEME.test(raw)) return true;
+  try {
+    const u = new URL(raw);
+    return RESTRICTED_HOSTS.has(u.hostname) || (u.hostname === 'chrome.google.com' && u.pathname.startsWith('/webstore'));
+  } catch {
+    return false;
+  }
+}
+
+/** Browser error messages that mean "this page can never be scripted". */
+// ("Cannot access contents of the page" is the no-permission error, so it is NOT listed here.)
+const RESTRICTED_ERROR = /cannot be scripted|extensions gallery|(chrome|edge|brave|about|moz-extension|chrome-extension|view-source|devtools|resource):/i;
 
 async function readActiveTab(params: ReadTabParams): Promise<TabExtraction> {
   const [tab]: Tabs.Tab[] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
@@ -162,7 +178,7 @@ async function readActiveTab(params: ReadTabParams): Promise<TabExtraction> {
   const tabId = tab.id;
 
   // Without the user's click, tab.url is not even visible to us (no "tabs" permission).
-  if (tab.url && RESTRICTED.test(tab.url)) {
+  if (tab.url && isRestrictedUrl(tab.url)) {
     return { status: 'UNSUPPORTED_PAGE', message: 'Browser internal pages and extension stores cannot be read.' };
   }
 
@@ -185,7 +201,7 @@ async function readActiveTab(params: ReadTabParams): Promise<TabExtraction> {
     const message = err instanceof Error ? err.message : String(err);
     sharedTabs.delete(tabId);
     void setTabBadge(tabId, false);
-    if (RESTRICTED.test(message) || /cannot be scripted|extensions gallery/i.test(message)) {
+    if (RESTRICTED_ERROR.test(message)) {
       return { status: 'UNSUPPORTED_PAGE', message };
     }
     return {

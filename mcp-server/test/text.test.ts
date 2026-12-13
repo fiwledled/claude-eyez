@@ -121,3 +121,27 @@ test('regressions: form-wrapped pages, citations, code indexes and "Share ..." s
   const md = 'Use `arr[0]` and a[i] here.\n- [x] done\nShare price rose 5% today\nShare on Facebook\nCompartilhe';
   assert.equal(cleanText(md).text, 'Use `arr[0]` and a[i] here.\n- [x] done\nShare price rose 5% today');
 });
+
+test('cleanText stripHtml removes nested/obfuscated tags and comments', () => {
+  const strip = (s: string) => cleanText(s, { stripHtml: true }).text;
+  assert.equal(strip('Hello <b>bold</b> world'), 'Hello bold world');
+  assert.equal(strip('a <!-- note --> b'), 'a b');
+  assert.equal(strip('a <!-- x --!> b'), 'a b');
+  for (const evil of ['x <scr<script>ipt>alert(1)</script> y', 'x <<script>script> y', 'x <!<!--- --> y', 'x <!-- open']) {
+    const out = strip(evil);
+    assert.ok(!/<[a-zA-Z/]/.test(out) && !/<script/i.test(out) && !out.includes('<!--'), `${evil} -> ${out}`);
+  }
+  assert.equal(strip('if a < b and c > d'), 'if a < b and c > d');
+});
+
+test('table cells escape backslashes before pipes', () => {
+  const html = `<html><body><article>
+    <p>Enough text here so this article gets picked as the main content root of the page, really.</p>
+    <table><tr><th>H1</th><th>H2</th></tr><tr><td>a\\|b</td><td>x|y</td></tr></table>
+  </article></body></html>`;
+  const { markdown } = htmlToDocument(html, 'https://example.com/');
+  const row = markdown.split('\n').find((l) => l.includes('a\\'));
+  assert.ok(row, markdown);
+  assert.ok(row.includes('a\\\\\\|b'), row);
+  assert.ok(row.includes('x\\|y'), row);
+});

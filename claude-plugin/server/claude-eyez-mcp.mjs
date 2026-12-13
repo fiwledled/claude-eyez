@@ -42946,8 +42946,17 @@ var ENTITIES = {
   "&apos;": "'",
   "&nbsp;": " "
 };
+function stripCueTags(text2) {
+  let prev;
+  let cur = text2;
+  do {
+    prev = cur;
+    cur = cur.replace(/<[^>]*>/g, "");
+  } while (cur !== prev);
+  return cur.replace(/<[a-zA-Z/!][^>]*$/, "");
+}
 function cleanCueText(text2) {
-  return text2.replace(/<[^>]*>/g, "").replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (m) => ENTITIES[m] ?? m).replace(/\{\\[^}]*\}/g, "").replace(/[ \t]+/g, " ").trim();
+  return stripCueTags(text2).replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (m) => ENTITIES[m] ?? m).replace(/\{\\[^}]*\}/g, "").replace(/[ \t]+/g, " ").trim();
 }
 function parseSubtitles(content) {
   const lines = content.replace(/\r\n?/g, "\n").split("\n");
@@ -43432,6 +43441,15 @@ var INVISIBLE = new RegExp(
 function isStructural(line) {
   return /^(```|---|\|[\s:|-]+\||#{1,6}\s*$|>\s*$)/.test(line);
 }
+function stripHtmlTags(line) {
+  let prev;
+  let cur = line;
+  do {
+    prev = cur;
+    cur = cur.replace(/<!--[\s\S]*?(?:--!?>|$)/g, "").replace(/<\/?[a-zA-Z][^>]*>/g, "");
+  } while (cur !== prev);
+  return cur;
+}
 function cleanText(input2, options = {}) {
   const repeatThreshold = options.repeatThreshold ?? 3;
   let text2 = input2.replace(/\r\n?/g, "\n").replace(INVISIBLE, "").replace(/\u00a0/g, " ");
@@ -43462,7 +43480,7 @@ function cleanText(input2, options = {}) {
       continue;
     }
     let line = rawLine.replace(/[ \t]+$/, "");
-    if (options.stripHtml) line = line.replace(/<\/?[a-zA-Z][^>]*>/g, "").replace(/<!--.*?-->/g, "");
+    if (options.stripHtml) line = stripHtmlTags(line);
     line = line.replace(
       /^(\s*)(.*)$/,
       (_m, lead, rest) => (/^([-*+]|\d+\.)\s/.test(rest) ? lead : "") + rest.replace(/[ \t]{2,}/g, " ")
@@ -49159,7 +49177,7 @@ ${lines.join("\n")}
         if (!this.a.isElement(cell)) continue;
         const tag = this.a.tag(cell);
         if (tag !== "td" && tag !== "th") continue;
-        cells.push(this.inline(cell).replace(/\|/g, "\\|"));
+        cells.push(this.inline(cell).replace(/\\/g, "\\\\").replace(/\|/g, "\\|"));
       }
       if (cells.some((c) => c)) matrix.push(cells);
     }

@@ -32,9 +32,20 @@ const ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
+/** Removes markup tags (<00:00:01.000>, <c>, <i>, <v Speaker>) until none are left. */
+function stripCueTags(text: string): string {
+  let prev: string;
+  let cur = text;
+  do {
+    prev = cur;
+    cur = cur.replace(/<[^>]*>/g, '');
+  } while (cur !== prev);
+  // drop a dangling unterminated tag opener such as "<script" at the end
+  return cur.replace(/<[a-zA-Z/!][^>]*$/, '');
+}
+
 function cleanCueText(text: string): string {
-  return text
-    .replace(/<[^>]*>/g, '') // <00:00:01.000>, <c>, <i>, <v Speaker>
+  return stripCueTags(text)
     .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (m) => ENTITIES[m] ?? m)
     .replace(/\{\\[^}]*\}/g, '') // SSA override tags
     .replace(/[ \t]+/g, ' ')

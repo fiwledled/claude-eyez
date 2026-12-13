@@ -55,3 +55,11 @@ test('chooseSubtitle prefers manual subs, then original-language auto captions',
   assert.deepEqual(chooseSubtitle({ automatic_captions: { es: [], pt: [] } }, 'pt'), { key: 'pt', auto: true });
   assert.equal(chooseSubtitle({}, 'pt'), null);
 });
+
+test('subtitle cue tags are fully removed, including nested ones', () => {
+  const vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<00:00:01.000><c> word</c> <scr<script>ipt>x</script> <i>end</i>\n';
+  const text = parseSubtitles(vtt).map((c) => c.text).join(' ');
+  assert.ok(text.includes('word'), text);
+  assert.ok(text.includes('end'), text);
+  assert.ok(!text.includes('<'), text);
+});

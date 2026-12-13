@@ -13,7 +13,7 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, unlink } from 'node:fs/promises';
-import { appendFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { closeSync, fstatSync, ftruncateSync, openSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer, type Socket } from 'node:net';
 import {
@@ -60,8 +60,13 @@ function log(message: string): void {
   process.stderr.write(`[claude-eyez-host] ${line}`);
   try {
     const file = join(DATA_DIR, 'host.log');
-    if (existsSync(file) && statSync(file).size > 64 * 1024) renameSync(file, `${file}.old`);
-    appendFileSync(file, line, { mode: 0o600 });
+    const fd = openSync(file, 'a', 0o600);
+    try {
+      if (fstatSync(fd).size > 64 * 1024) ftruncateSync(fd, 0);
+      writeSync(fd, line);
+    } finally {
+      closeSync(fd);
+    }
   } catch {
     /* logging must never break the host */
   }

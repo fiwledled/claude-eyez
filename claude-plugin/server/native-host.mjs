@@ -5,7 +5,7 @@ const require = __claudeEyezCreateRequire(import.meta.url);
 // src/native-host.ts
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmod as chmod2, unlink as unlink2 } from "node:fs/promises";
-import { appendFileSync, existsSync, renameSync, statSync, unlinkSync as unlinkSync2 } from "node:fs";
+import { closeSync, fstatSync, ftruncateSync, openSync, unlinkSync as unlinkSync2, writeSync } from "node:fs";
 import { join as join3 } from "node:path";
 import { createServer } from "node:net";
 
@@ -145,8 +145,13 @@ function log(message) {
   process.stderr.write(`[claude-eyez-host] ${line}`);
   try {
     const file = join3(DATA_DIR, "host.log");
-    if (existsSync(file) && statSync(file).size > 64 * 1024) renameSync(file, `${file}.old`);
-    appendFileSync(file, line, { mode: 384 });
+    const fd = openSync(file, "a", 384);
+    try {
+      if (fstatSync(fd).size > 64 * 1024) ftruncateSync(fd, 0);
+      writeSync(fd, line);
+    } finally {
+      closeSync(fd);
+    }
   } catch {
   }
 }

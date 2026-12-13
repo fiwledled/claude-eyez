@@ -310,7 +310,7 @@ class Converter<N> {
         if (!this.a.isElement(cell)) continue;
         const tag = this.a.tag(cell);
         if (tag !== 'td' && tag !== 'th') continue;
-        cells.push(this.inline(cell).replace(/\|/g, '\\|'));
+        cells.push(this.inline(cell).replace(/\\/g, '\\\\').replace(/\|/g, '\\|'));
       }
       if (cells.some((c) => c)) matrix.push(cells);
     }

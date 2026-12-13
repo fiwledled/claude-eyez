@@ -58,6 +58,21 @@ function isStructural(line: string): boolean {
   return /^(```|---|\|[\s:|-]+\||#{1,6}\s*$|>\s*$)/.test(line);
 }
 
+/**
+ * Removes HTML tags and comments from one line. Repeats until the string stops
+ * changing so nested/obfuscated input (`<scr<script>ipt>`, `<!<!--- -->`) cannot
+ * leave a tag behind. Comments end at `-->`, `--!>` or, if unterminated, end of line.
+ */
+function stripHtmlTags(line: string): string {
+  let prev: string;
+  let cur = line;
+  do {
+    prev = cur;
+    cur = cur.replace(/<!--[\s\S]*?(?:--!?>|$)/g, '').replace(/<\/?[a-zA-Z][^>]*>/g, '');
+  } while (cur !== prev);
+  return cur;
+}
+
 export function cleanText(input: string, options: CleanOptions = {}): CleanResult {
   const repeatThreshold = options.repeatThreshold ?? 3;
   let text = input.replace(/\r\n?/g, '\n').replace(INVISIBLE, '').replace(/\u00a0/g, ' ');
@@ -94,7 +109,7 @@ export function cleanText(input: string, options: CleanOptions = {}): CleanResul
       continue;
     }
     let line = rawLine.replace(/[ \t]+$/, '');
-    if (options.stripHtml) line = line.replace(/<\/?[a-zA-Z][^>]*>/g, '').replace(/<!--.*?-->/g, '');
+    if (options.stripHtml) line = stripHtmlTags(line);
     // collapse inner whitespace but keep list indentation
     line = line.replace(/^(\s*)(.*)$/, (_m, lead: string, rest: string) =>
       (/^([-*+]|\d+\.)\s/.test(rest) ? lead : '') + rest.replace(/[ \t]{2,}/g, ' '),
