@@ -13,6 +13,27 @@ test('isPrivateAddress blocks loopback, LAN, link-local, CGNAT and IPv6 locals',
   }
 });
 
+test('isPrivateAddress sees IPv4 hidden in IPv6 forms produced by the URL parser', () => {
+  for (const url of [
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:169.254.169.254]/',
+    'http://[::127.0.0.1]/',
+    'http://[::ffff:0:10.0.0.1]/',
+    'http://[2002:a9fe:a9fe::]/',
+    'http://[2002:7f00:1::1]/',
+    'http://[64:ff9b::7f00:1]/',
+    'http://[0:0:0:0:0:0:0:1]/',
+    'http://[fe80::1]/',
+  ]) {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+    assert.equal(isPrivateAddress(host), true, `${url} -> ${host}`);
+  }
+  for (const url of ['http://[2606:4700:4700::1111]/', 'http://[2002:808:808::]/', 'http://[::ffff:8.8.8.8]/']) {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+    assert.equal(isPrivateAddress(host), false, `${url} -> ${host}`);
+  }
+});
+
 test('assertPublicHost refuses localhost and private literals', async () => {
   await assert.rejects(assertPublicHost('localhost'));
   await assert.rejects(assertPublicHost('printer.local'));

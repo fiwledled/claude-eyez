@@ -223,7 +223,7 @@ CI also fails if the server bundle committed in `claude-plugin/server/` differs 
 | Variable | Default | Purpose |
 |---|---|---|
 | `CLAUDE_EYEZ_CHANNEL` | `npm` | `npm` = always latest from npm; `bundled` = pinned copy inside the plugin |
-| `CLAUDE_EYEZ_HOME` | `~/.claude-eyez` | sessions, binaries, models |
+| `CLAUDE_EYEZ_HOME` | `~/.claude-eyez` | sessions, binaries, models. Must be set **system-wide** (also seen by the browser), otherwise the browser's native host and the MCP server look in different folders |
 | `CLAUDE_EYEZ_TRANSCRIBER` | auto | `whisper-cpp`, `whisper-ctranslate2`, `faster-whisper-python`, `openai-whisper` |
 | `CLAUDE_EYEZ_WHISPER_SIZE` | `small` | `tiny`, `base`, `small`, `medium`… |
 | `CLAUDE_EYEZ_WHISPER_MODEL` | — | path to a ggml model for whisper.cpp |
@@ -264,7 +264,7 @@ scripts/           security gate, version bump, packing, reproducibility
 | `npm run release:version -- 0.2.0` | sets the version everywhere (npm package, extension, plugin) and rebuilds |
 | `npm run pack` | deterministic ZIPs + `SHA256SUMS` in `release/` |
 
-**Release:** `npm run release:version -- X.Y.Z` → commit → `git tag vX.Y.Z && git push --tags`. CI then publishes the GitHub Release (extension ZIPs) and the npm package (needs the `NPM_TOKEN` repository secret). Users get the server on their next Claude Code start, the skill with `claude plugin update`, and the extension by following [Updating → E](#e-extension-in-developer-mode-manual).
+**Release:** `npm run release:version -- X.Y.Z` → commit → `git tag vX.Y.Z && git push --tags`. CI then publishes the GitHub Release (extension ZIPs) and the npm package via **npm Trusted Publishing** (configure once on npmjs.com → package → Settings → Trusted Publisher → GitHub Actions, workflow `reproducible-build.yml`); an `NPM_TOKEN` repository secret (Granular token, *Read and write (publish and stage)*, *Bypass 2FA*) is used as a fallback. The very first publish of a new package goes to npm's staging area and must be approved on npmjs.com. Users get the server on their next Claude Code start, the skill with `claude plugin update`, and the extension by following [Updating → E](#e-extension-in-developer-mode-manual).
 
 License: [MIT](LICENSE).
 
@@ -476,7 +476,7 @@ O CI também falha se o bundle do servidor versionado em `claude-plugin/server/`
 | Variável | Padrão | Uso |
 |---|---|---|
 | `CLAUDE_EYEZ_CHANNEL` | `npm` | `npm` = sempre a última do npm; `bundled` = cópia fixa dentro do plugin |
-| `CLAUDE_EYEZ_HOME` | `~/.claude-eyez` | sessões, binários, modelos |
+| `CLAUDE_EYEZ_HOME` | `~/.claude-eyez` | sessões, binários, modelos. Precisa ser definida **no sistema** (visível também para o navegador); senão o native host do navegador e o servidor MCP olham pastas diferentes |
 | `CLAUDE_EYEZ_TRANSCRIBER` | auto | `whisper-cpp`, `whisper-ctranslate2`, `faster-whisper-python`, `openai-whisper` |
 | `CLAUDE_EYEZ_WHISPER_SIZE` | `small` | `tiny`, `base`, `small`, `medium`… |
 | `CLAUDE_EYEZ_WHISPER_MODEL` | — | caminho de um modelo ggml para whisper.cpp |
@@ -517,6 +517,6 @@ scripts/           gate de segurança, versão, empacotamento, reprodutibilidade
 | `npm run release:version -- 0.2.0` | define a versão em tudo (pacote npm, extensão, plugin) e recompila |
 | `npm run pack` | ZIPs determinísticos + `SHA256SUMS` em `release/` |
 
-**Lançamento:** `npm run release:version -- X.Y.Z` → commit → `git tag vX.Y.Z && git push --tags`. O CI publica a Release do GitHub (ZIPs da extensão) e o pacote npm (precisa do secret `NPM_TOKEN` no repositório). Os usuários recebem o servidor no próximo início do Claude Code, a skill com `claude plugin update` e a extensão seguindo [Atualizações → E](#e-extensão-em-modo-desenvolvedor-manual).
+**Lançamento:** `npm run release:version -- X.Y.Z` → commit → `git tag vX.Y.Z && git push --tags`. O CI publica a Release do GitHub (ZIPs da extensão) e o pacote npm via **Trusted Publishing do npm** (configure uma vez em npmjs.com → pacote → Settings → Trusted Publisher → GitHub Actions, workflow `reproducible-build.yml`); o secret `NPM_TOKEN` (token Granular, *Read and write (publish and stage)*, *Bypass 2FA*) é usado como reserva. A primeira publicação de um pacote novo vai para a área de espera do npm e precisa ser aprovada no site. Os usuários recebem o servidor no próximo início do Claude Code, a skill com `claude plugin update` e a extensão seguindo [Atualizações → E](#e-extensão-em-modo-desenvolvedor-manual).
 
 Licença: [MIT](LICENSE).

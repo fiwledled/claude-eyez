@@ -42576,17 +42576,43 @@ function isPrivateAddress(ip) {
     });
   }
   if (version2 === 6) {
-    const lower = ip.toLowerCase();
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped?.[1]) return isPrivateAddress(mapped[1]);
-    if (lower === "::" || lower === "::1") return true;
-    if (/^f[cd]/.test(lower)) return true;
-    if (/^fe[89ab]/.test(lower)) return true;
-    if (/^ff/.test(lower)) return true;
-    if (/^(64:ff9b|2001:db8|2001:0db8)/.test(lower)) return true;
+    const words = expandIpv6(ip);
+    if (!words) return true;
+    const [w0, w1, w2, w3, w4, w5, w6, w7] = words;
+    const v4 = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+    const firstFiveZero = w0 === 0 && w1 === 0 && w2 === 0 && w3 === 0 && w4 === 0;
+    if (firstFiveZero && w5 === 0 && w6 === 0 && (w7 === 0 || w7 === 1)) return true;
+    if (firstFiveZero && (w5 === 65535 || w5 === 0)) return isPrivateAddress(v4(w6, w7));
+    if (w0 === 0 && w1 === 0 && w2 === 0 && w3 === 0 && w4 === 65535 && w5 === 0) return isPrivateAddress(v4(w6, w7));
+    if (w0 === 8194) return isPrivateAddress(v4(w1, w2));
+    if (w0 === 100 && w1 === 65435) return true;
+    if ((w0 & 65024) === 64512) return true;
+    if ((w0 & 65472) === 65152) return true;
+    if ((w0 & 65472) === 65216) return true;
+    if ((w0 & 65280) === 65280) return true;
+    if (w0 === 8193 && w1 === 3512) return true;
+    if (w0 === 256 && w1 === 0 && w2 === 0 && w3 === 0) return true;
     return false;
   }
   return true;
+}
+function expandIpv6(ip) {
+  let text2 = ip.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(text2);
+  if (dotted?.[1]) {
+    const parts = dotted[1].split(".").map(Number);
+    if (parts.some((p) => p > 255)) return null;
+    const [a = 0, b = 0, c = 0, d = 0] = parts;
+    text2 = text2.slice(0, -dotted[1].length) + `${(a << 8 | b).toString(16)}:${(c << 8 | d).toString(16)}`;
+  }
+  const halves = text2.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || halves.length === 1 && head.length !== 8) return null;
+  const words = [...head, ...Array(fill).fill("0"), ...tail].map((w) => /^[0-9a-f]{1,4}$/.test(w) ? parseInt(w, 16) : NaN);
+  return words.length === 8 && words.every((w) => Number.isInteger(w)) ? words : null;
 }
 var BlockedAddressError = class extends Error {
   constructor(message) {
@@ -42651,6 +42677,14 @@ async function safeFetch(rawUrl, options = {}) {
   const timeoutMs = options.timeoutMs ?? 2e4;
   const maxRedirects = options.maxRedirects ?? 5;
   let url2 = new URL(rawUrl);
+  const firstOrigin = url2.origin;
+  const headersFor = (target) => {
+    const h = { ...options.headers };
+    if (target.origin !== firstOrigin) {
+      for (const k of Object.keys(h)) if (/^(authorization|cookie)$/i.test(k)) delete h[k];
+    }
+    return h;
+  };
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (url2.protocol !== "http:" && url2.protocol !== "https:") throw new Error(`Unsupported protocol ${url2.protocol}`);
     if (url2.username || url2.password) throw new Error("URLs with embedded credentials are not allowed");
@@ -42665,7 +42699,7 @@ async function safeFetch(rawUrl, options = {}) {
         "user-agent": USER_AGENT,
         accept: "text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5",
         "accept-language": "en,pt;q=0.9,*;q=0.5",
-        ...options.headers
+        ...headersFor(url2)
       }
     });
     if (response.status >= 300 && response.status < 400) {
@@ -42812,8 +42846,16 @@ ${readme?.text ?? "_(no README)_"}`);
 }
 
 // src/media/exec.ts
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 var active = /* @__PURE__ */ new Set();
+function killTree(child) {
+  if (child.exitCode !== null || child.pid === void 0) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill.exe", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+  } else {
+    child.kill("SIGKILL");
+  }
+}
 function run(command, args, options = {}) {
   const maxStdout = options.maxStdoutBytes ?? 64 * 1024 * 1024;
   return new Promise((resolve, reject) => {
@@ -42821,13 +42863,15 @@ function run(command, args, options = {}) {
       cwd: options.cwd,
       shell: false,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"]
+      stdio: ["ignore", "pipe", "pipe"],
+      env: options.env ? { ...process.env, ...options.env } : process.env
     });
     active.add(child);
     const stdout = [];
     let stdoutBytes = 0;
     let stderr = "";
     let timedOut = false;
+    let settled = false;
     child.stdout?.on("data", (chunk) => {
       if (stdoutBytes >= maxStdout) return;
       stdout.push(chunk);
@@ -42836,24 +42880,38 @@ function run(command, args, options = {}) {
     child.stderr?.on("data", (chunk) => {
       stderr = (stderr + chunk.toString("utf8")).slice(-64 * 1024);
     });
+    const finish = (code) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (exitGrace) clearTimeout(exitGrace);
+      active.delete(child);
+      resolve({ code, stdout: Buffer.concat(stdout).toString("utf8"), stderr, timedOut });
+    };
+    let exitGrace = null;
     const timer = options.timeoutMs !== void 0 ? setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      killTree(child);
     }, options.timeoutMs) : null;
     child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
       active.delete(child);
       reject(err);
     });
-    child.on("close", (code) => {
-      if (timer) clearTimeout(timer);
-      active.delete(child);
-      resolve({ code, stdout: Buffer.concat(stdout).toString("utf8"), stderr, timedOut });
+    child.on("exit", (code) => {
+      exitGrace = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish(code);
+      }, 3e3);
     });
+    child.on("close", (code) => finish(code));
   });
 }
 function killAllChildren() {
-  for (const child of active) child.kill("SIGKILL");
+  for (const child of active) killTree(child);
   active.clear();
 }
 process.on("exit", killAllChildren);
@@ -43085,7 +43143,7 @@ with wave.open(wav, "rb") as w:
 model = WhisperModel(size, device="cpu", compute_type="int8")
 segments, _info = model.transcribe(audio, language=lang, vad_filter=True, beam_size=1)
 for s in segments:
-    sys.stdout.write(json.dumps({"start": s.start, "text": s.text.strip()}, ensure_ascii=False) + "\\n")
+    sys.stdout.write(json.dumps({"start": s.start, "text": s.text.strip()}) + "\\n")
     sys.stdout.flush()
 `;
 async function readFirstVtt(dir) {
@@ -43116,7 +43174,7 @@ async function transcribe(t, wavPath, workDir, language) {
     case "faster-whisper-python": {
       const script = join4(workDir, "faster_whisper_transcribe.py");
       await writeFile2(script, FASTER_WHISPER_SCRIPT, "utf8");
-      res = await run(t.command, [script, wavPath, t.model, lang ?? ""], { timeoutMs });
+      res = await run(t.command, [script, wavPath, t.model, lang ?? ""], { timeoutMs, env: { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } });
       if (res.code !== 0) throw new Error(`faster-whisper failed: ${res.stderr.slice(-500)}`);
       const cues = [];
       for (const line of res.stdout.split("\n")) {
@@ -43323,8 +43381,14 @@ async function studyMedia(options) {
     if (!result.transcript) throw new Error("No speech/text could be extracted from this media.");
     return result;
   } finally {
-    await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    activeJobs.delete(workDir);
+    try {
+      await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (err) {
+      process.stderr.write(`[claude-eyez] could not delete ${workDir} yet: ${err.message}
+`);
+    } finally {
+      activeJobs.delete(workDir);
+    }
   }
 }
 var activeJobs = /* @__PURE__ */ new Set();
@@ -43344,7 +43408,7 @@ var BOILERPLATE = [
   /\bwe use cookies\b|\b(usamos|utilizamos) cookies\b|\bcookie (policy|settings)\b/i,
   /^(skip|jump) to (main )?(content|navigation)$/i,
   /^(pular|ir) para o conte[uú]do( principal)?$/i,
-  /^(share|compartilh(e|ar))( (on|no|na|this|isso|esta|via))?\b.{0,40}$/i,
+  /^(share|compartilh(e|ar))( (on|no|na|via) [\w ]{1,20}| (this|isso|esta)( \w+)?)?$/i,
   /^(subscribe|sign up)( now)?( to| for)?( our)? newsletter\b/i,
   /^(assine|inscreva-se)( (a|na|em) nossa)? newsletter\b/i,
   /\ball rights reserved\b|\btodos os direitos reservados\b/i,
@@ -43399,7 +43463,6 @@ function cleanText(input2, options = {}) {
     }
     let line = rawLine.replace(/[ \t]+$/, "");
     if (options.stripHtml) line = line.replace(/<\/?[a-zA-Z][^>]*>/g, "").replace(/<!--.*?-->/g, "");
-    line = line.replace(/\[(\d{1,3}|citation needed|note \d+|[a-z])\]/g, "");
     line = line.replace(
       /^(\s*)(.*)$/,
       (_m, lead, rest) => (/^([-*+]|\d+\.)\s/.test(rest) ? lead : "") + rest.replace(/[ \t]{2,}/g, " ")
@@ -48804,9 +48867,7 @@ var DROP_TAGS = /* @__PURE__ */ new Set([
   "option",
   "optgroup",
   "button",
-  "form",
   "label",
-  "fieldset",
   "datalist",
   "output",
   "dialog",
@@ -49018,6 +49079,10 @@ ${inner.split("\n").map((l) => `> ${l}`).join("\n")}
 
 `;
       }
+      case "sup": {
+        const t = this.inline(node2);
+        return /^\[(\d{1,3}|[a-z]|note \d+|citation needed|carece de fontes\?)\]$/i.test(t) ? "" : t;
+      }
       case "a":
         return this.anchor(node2);
       case "img": {
@@ -49184,7 +49249,7 @@ import { dirname, join as join6 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/version.ts
-var VERSION = true ? "0.1.0" : "0.0.0-dev";
+var VERSION = true ? "0.1.1" : "0.0.0-dev";
 function compareVersions(a, b) {
   const parse4 = (v) => v.split("-")[0].split(".").map((n) => Number(n) || 0);
   const pa = parse4(a);

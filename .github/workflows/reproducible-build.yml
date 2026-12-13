@@ -105,7 +105,10 @@ jobs:
       # Settings -> Trusted Publisher -> GitHub Actions, workflow reproducible-build.yml).
       # Fallback: if the NPM_TOKEN secret still exists it is used instead.
       - name: Publish with provenance
-        run: npm publish -w mcp-server --provenance --access public
+        run: |
+          # No secret -> unset the variable so npm uses Trusted Publishing (OIDC) instead of an empty token.
+          if [ -z "$NODE_AUTH_TOKEN" ]; then unset NODE_AUTH_TOKEN; fi
+          npm publish -w mcp-server --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 

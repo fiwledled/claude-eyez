@@ -1,6 +1,6 @@
 {
   "name": "claude-eyez",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Local, open-source and auditable bridge between Claude Code, your browsers (Chrome, Brave, Firefox) and local media transcription. No telemetry, no cookies, no open ports.",
   "license": "MIT",

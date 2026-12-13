@@ -25,6 +25,8 @@ const sharedTabs = new Set<number>();
 let port: Runtime.Port | null = null;
 let reconnectAttempts = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+/** Resets the backoff once a connection has stayed up for a while (the host rarely sends anything). */
+let stableTimer: ReturnType<typeof setTimeout> | null = null;
 let lastFocusAt = 0;
 
 function detectBrowser(): BrowserName {
@@ -104,7 +106,12 @@ function connect(): void {
     reconnectAttempts = 0;
     void handleRequest(message);
   });
+  stableTimer = setTimeout(() => {
+    reconnectAttempts = 0;
+  }, 10_000);
   port.onDisconnect.addListener((p: Runtime.Port) => {
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     // Reading the error marks it as "checked" (avoids the "Unchecked runtime.lastError"
     // entry on chrome://extensions) and lets us show the reason in the toolbar tooltip.
     const chromeApi = (globalThis as { chrome?: { runtime?: { lastError?: { message?: string } } } }).chrome;

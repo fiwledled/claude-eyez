@@ -253,8 +253,15 @@ export async function studyMedia(options: StudyOptions): Promise<StudyResult> {
     return result;
   } finally {
     // Mandatory cleanup: media, audio, WAV, subtitles and helper scripts are erased.
-    await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    activeJobs.delete(workDir);
+    // A cleanup failure must not hide the real result/error; leftovers are removed by
+    // sweepStaleJobs() on the next start.
+    try {
+      await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (err) {
+      process.stderr.write(`[claude-eyez] could not delete ${workDir} yet: ${(err as Error).message}\n`);
+    } finally {
+      activeJobs.delete(workDir);
+    }
   }
 }
 

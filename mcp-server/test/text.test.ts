@@ -105,3 +105,19 @@ test('sanitizeUrl strips credentials, tokens and trackers', () => {
   assert.equal(sanitizeUrl('javascript:alert(1)'), null);
   assert.equal(sanitizeUrl('/rel?x=1', 'https://a.com/b/'), 'https://a.com/rel?x=1');
 });
+
+test('regressions: form-wrapped pages, citations, code indexes and "Share ..." sentences', () => {
+  const html = `<html><body><form action="/x"><div id="content">
+    <h1>Portal</h1>
+    <p>Main text inside a page-wide form, long enough to be the content root of this document for sure.[1]</p>
+    <p>Browsers are popular.<sup class="reference"><a href="#cite_note-2">[2]</a></sup> See H<sub>2</sub>O and x<sup>2</sup>.</p>
+    <input type="password" value="hunter2"><label>Password</label><button>Sign in</button>
+  </div></form></body></html>`;
+  const doc = htmlToDocument(html, 'https://portal.example.com/');
+  assert.match(doc.markdown, /Main text inside a page-wide form/);
+  assert.match(doc.markdown, /Browsers are popular\. See H2O and x2\./);
+  for (const forbidden of ['hunter2', 'Password', 'Sign in', '[2]']) assert.ok(!doc.markdown.includes(forbidden), forbidden);
+
+  const md = 'Use `arr[0]` and a[i] here.\n- [x] done\nShare price rose 5% today\nShare on Facebook\nCompartilhe';
+  assert.equal(cleanText(md).text, 'Use `arr[0]` and a[i] here.\n- [x] done\nShare price rose 5% today');
+});

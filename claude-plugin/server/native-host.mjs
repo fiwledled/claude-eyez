@@ -119,7 +119,7 @@ function removeSessionSync(pid) {
 }
 
 // src/version.ts
-var VERSION = true ? "0.1.0" : "0.0.0-dev";
+var VERSION = true ? "0.1.1" : "0.0.0-dev";
 
 // src/native-host.ts
 var MAX_CLIENTS = 8;

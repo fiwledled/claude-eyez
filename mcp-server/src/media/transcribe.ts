@@ -100,7 +100,7 @@ with wave.open(wav, "rb") as w:
 model = WhisperModel(size, device="cpu", compute_type="int8")
 segments, _info = model.transcribe(audio, language=lang, vad_filter=True, beam_size=1)
 for s in segments:
-    sys.stdout.write(json.dumps({"start": s.start, "text": s.text.strip()}, ensure_ascii=False) + "\\n")
+    sys.stdout.write(json.dumps({"start": s.start, "text": s.text.strip()}) + "\\n")
     sys.stdout.flush()
 `;
 
@@ -134,7 +134,7 @@ export async function transcribe(t: Transcriber, wavPath: string, workDir: strin
     case 'faster-whisper-python': {
       const script = join(workDir, 'faster_whisper_transcribe.py');
       await writeFile(script, FASTER_WHISPER_SCRIPT, 'utf8');
-      res = await run(t.command, [script, wavPath, t.model, lang ?? ''], { timeoutMs });
+      res = await run(t.command, [script, wavPath, t.model, lang ?? ''], { timeoutMs, env: { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
       if (res.code !== 0) throw new Error(`faster-whisper failed: ${res.stderr.slice(-500)}`);
       const cues: Cue[] = [];
       for (const line of res.stdout.split('\n')) {

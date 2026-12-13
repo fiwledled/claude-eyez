@@ -5,7 +5,7 @@
  *   - in the MCP server (node-html-parser tree for fetch_url).
  *
  * Privacy guarantees enforced here:
- *   - form controls (input/textarea/select/button/form...) are dropped BEFORE
+ *   - form controls (input/textarea/select/option/button/label...) are dropped BEFORE
  *     anything inside them is read; the converter never asks for the `value`
  *     attribute or property;
  *   - scripts, styles, iframes, navigation, ads and cookie banners are dropped;
@@ -44,8 +44,8 @@ export interface MarkdownResult {
 const DROP_TAGS = new Set([
   'script', 'style', 'noscript', 'template', 'iframe', 'frame', 'frameset', 'object', 'embed',
   'svg', 'math', 'canvas', 'video', 'audio', 'source', 'track', 'picture', 'map', 'link', 'meta',
-  'base', 'head', 'title', 'input', 'textarea', 'select', 'option', 'optgroup', 'button', 'form',
-  'label', 'fieldset', 'datalist', 'output', 'dialog', 'nav', 'footer', 'aside', 'menu', 'search',
+  'base', 'head', 'title', 'input', 'textarea', 'select', 'option', 'optgroup', 'button',
+  'label', 'datalist', 'output', 'dialog', 'nav', 'footer', 'aside', 'menu', 'search',
   'slot',
 ]);
 
@@ -234,6 +234,11 @@ class Converter<N> {
         const inner = normalizeMarkdown(this.renderChildren(node, listDepth));
         if (!inner) return '';
         return `\n\n${inner.split('\n').map((l) => `> ${l}`).join('\n')}\n\n`;
+      }
+      case 'sup': {
+        // Footnote/citation markers such as [1] or [citation needed] (Wikipedia & co.) only cost tokens.
+        const t = this.inline(node);
+        return /^\[(\d{1,3}|[a-z]|note \d+|citation needed|carece de fontes\?)\]$/i.test(t) ? '' : t;
       }
       case 'a':
         return this.anchor(node);

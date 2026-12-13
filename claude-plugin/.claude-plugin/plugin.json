@@ -1,6 +1,6 @@
 {
   "name": "claude-eyez",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local, open-source eyes for Claude Code: read the browser tab you share (Chrome, Brave, Firefox), public pages and GitHub repos, and study YouTube/Instagram/TikTok videos with local transcription. No telemetry, no cookies, no open ports.",
   "author": {
     "name": "Claude Eyez contributors"
@@ -8,11 +8,21 @@
   "homepage": "https://github.com/fiwledled/claude-eyez",
   "repository": "https://github.com/fiwledled/claude-eyez",
   "license": "MIT",
-  "keywords": ["browser", "native-messaging", "transcription", "youtube", "privacy", "local-first", "mcp"],
+  "keywords": [
+    "browser",
+    "native-messaging",
+    "transcription",
+    "youtube",
+    "privacy",
+    "local-first",
+    "mcp"
+  ],
   "mcpServers": {
     "claude-eyez": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/launch.mjs"]
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/launch.mjs"
+      ]
     }
   }
 }

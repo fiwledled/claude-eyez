@@ -1,10 +1,19 @@
 {
   "name": "claude-eyez-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Claude Eyez MCP server + Native Messaging host: local, read-only eyes for Claude Code (shared browser tab, public pages, GitHub repos, local video transcription). No telemetry, no cookies, no open ports.",
   "license": "MIT",
   "type": "module",
-  "keywords": ["mcp", "claude", "claude-code", "browser", "native-messaging", "transcription", "youtube", "privacy"],
+  "keywords": [
+    "mcp",
+    "claude",
+    "claude-code",
+    "browser",
+    "native-messaging",
+    "transcription",
+    "youtube",
+    "privacy"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fiwledled/claude-eyez.git",
@@ -29,7 +38,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "build": "tsc -p tsconfig.json && node build.mjs",
     "start": "node dist/claude-eyez-mcp.mjs",
-    "test": "tsx --test \"test/**/*.test.ts\"",
+    "test": "tsx --test test/media.test.ts test/security.test.ts test/text.test.ts",
     "prepublishOnly": "npm run build && npm test"
   },
   "devDependencies": {

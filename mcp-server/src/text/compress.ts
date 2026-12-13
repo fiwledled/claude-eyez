@@ -27,7 +27,7 @@ const BOILERPLATE: RegExp[] = [
   /\bwe use cookies\b|\b(usamos|utilizamos) cookies\b|\bcookie (policy|settings)\b/i,
   /^(skip|jump) to (main )?(content|navigation)$/i,
   /^(pular|ir) para o conte[uú]do( principal)?$/i,
-  /^(share|compartilh(e|ar))( (on|no|na|this|isso|esta|via))?\b.{0,40}$/i,
+  /^(share|compartilh(e|ar))( (on|no|na|via) [\w ]{1,20}| (this|isso|esta)( \w+)?)?$/i,
   /^(subscribe|sign up)( now)?( to| for)?( our)? newsletter\b/i,
   /^(assine|inscreva-se)( (a|na|em) nossa)? newsletter\b/i,
   /\ball rights reserved\b|\btodos os direitos reservados\b/i,
@@ -95,8 +95,6 @@ export function cleanText(input: string, options: CleanOptions = {}): CleanResul
     }
     let line = rawLine.replace(/[ \t]+$/, '');
     if (options.stripHtml) line = line.replace(/<\/?[a-zA-Z][^>]*>/g, '').replace(/<!--.*?-->/g, '');
-    // wiki-style citation markers: "text.[12][13]" -> "text."
-    line = line.replace(/\[(\d{1,3}|citation needed|note \d+|[a-z])\]/g, '');
     // collapse inner whitespace but keep list indentation
     line = line.replace(/^(\s*)(.*)$/, (_m, lead: string, rest: string) =>
       (/^([-*+]|\d+\.)\s/.test(rest) ? lead : '') + rest.replace(/[ \t]{2,}/g, ' '),

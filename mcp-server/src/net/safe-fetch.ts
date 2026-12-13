@@ -63,6 +63,13 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
   const timeoutMs = options.timeoutMs ?? 20_000;
   const maxRedirects = options.maxRedirects ?? 5;
   let url = new URL(rawUrl);
+  const firstOrigin = url.origin;
+  // Credentials (e.g. the optional GitHub token) are only sent to the origin they were meant for.
+  const headersFor = (target: URL): Record<string, string> => {
+    const h = { ...options.headers };
+    if (target.origin !== firstOrigin) for (const k of Object.keys(h)) if (/^(authorization|cookie)$/i.test(k)) delete h[k];
+    return h;
+  };
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`Unsupported protocol ${url.protocol}`);
@@ -79,7 +86,7 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
         'user-agent': USER_AGENT,
         accept: 'text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5',
         'accept-language': 'en,pt;q=0.9,*;q=0.5',
-        ...options.headers,
+        ...headersFor(url),
       },
     });
 
