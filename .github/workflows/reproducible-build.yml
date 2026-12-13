@@ -96,6 +96,14 @@ jobs:
         run: |
           PKG=$(node -p "require('./mcp-server/package.json').version")
           [ "v$PKG" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != package v$PKG (run npm run release:version first)"; exit 1; }
+      - name: NPM_TOKEN secret must be set
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Repository secret NPM_TOKEN is empty or missing. Add it in Settings > Secrets and variables > Actions > Repository secrets (not Dependabot/Environments), then use 'Re-run failed jobs'."
+            exit 1
+          fi
       - run: npm run build
       - run: npm test
       - name: Publish with provenance
